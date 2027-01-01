@@ -1855,6 +1855,7 @@ if(gl){
  click('#p1',()=>pause(false));click('#p2',()=>Game.select(Game.two));click('#p3',()=>Game.title());
  click('#r1',()=>{hideResult();if(Net.on)Net.again();else if(Story.on)Story.next();else Game.start()});click('#r2',()=>{if(Net.on)Net.reselect();else Game.select(Game.two)});click('#r3',()=>Game.title());
  $('#snd').addEventListener('click',()=>{SE.init();SE.toggle();sndLabel();focusFirst()});
+ if(!(window.claude&&claude.use))$('#b3').style.display='none'; // 2台対戦は claude.ai の room を使う。GitHub Pages などでは出さない
  Game.title();Net.load();setInterval(()=>{if(!Game.manual)Net.poll()},100);
  let last=0,acc=0;const F=1000/60;
  // 時間の分だけ進める。2台対戦では、相手の操作が届いていないコマで待つ
