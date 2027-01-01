@@ -106,6 +106,9 @@ button:focus{outline:none;background:var(--yel)}
 @container(max-height:500px){.dlg{min-height:22cqh;border-width:3px;border-radius:18px;line-height:1.45}.dlg b{border-width:3px;padding:1px 12px}.dlg small{display:none}}
 /* 2台で対戦 */
 #s-net{background:#4a2b2866}#s-net .panel{max-width:min(86cqw,560px);text-align:center}#s-net h2{margin:0}#nP{font-size:15px;line-height:1.6;word-break:auto-phrase}
+#nC,#nK,#n3,#n4{display:none}#s-net[data-v=host] #nC,#s-net[data-v=code] #nC{display:block}#nC{font-size:60px;line-height:1;letter-spacing:.22em;margin-right:-.22em}#s-net[data-v=menu] #n3,#s-net[data-v=menu] #n4{display:inline-block}
+#s-net[data-v=code] #nK{display:grid;grid-template-columns:repeat(6,1fr);gap:7px}#nK button{padding:7px 0;min-width:54px;font-size:22px;border-radius:16px}#nK [data-d=x]{grid-row:span 2;font-size:16px}
+#s-net .row{justify-content:center}@container(max-height:500px){#s-net .panel{padding:12px 28px;gap:9px}#s-net[data-v=code] #nP{display:none}#nC{font-size:46px}}
 #nw{display:none;position:fixed;left:50%;bottom:calc(8px + var(--sb));transform:translateX(-50%);background:var(--cream);border:4px solid var(--ink);border-radius:99px;padding:4px 18px;font-size:14px;white-space:nowrap;pointer-events:none}#nw.on{display:block}
 .onl{display:none}.net .onl{display:inline}.net .off,.net #p2{display:none}
 #nq{display:none;position:fixed;left:calc(16px + var(--sl));top:calc(14px + var(--st));font-size:13px;padding:5px 16px;border-width:3px}.net #s-select.on~#nq{display:block}
@@ -133,7 +136,7 @@ button:focus{outline:none;background:var(--yel)}
 <div class="scr" id="s-clear"><h1 class="logo">ゆうしょう!</h1><div class="foot"><div class="say" id="cL"></div><div class="say new" id="cN">セイレンが つかえるように なったよ!</div><div class="row"><button id="c1">もう一度 あそぶ</button><button id="c2">タイトルへ</button></div></div></div>
 <div class="scr" id="s-result"><div class="panel"><h2 id="rT"></h2><div class="row"><button id="r1">もう一回</button><button id="r2">キャラをえらぶ</button><button id="r3">タイトルへ</button></div></div></div>
 <div class="scr" id="s-pause"><div class="panel"><h2><span class="off">ひとやすみ</span><span class="onl">たたかいは つづいています</span></h2><button id="p1">つづける</button><button id="p2">キャラをえらぶ</button><button id="p3">タイトルへ</button></div></div>
-<div class="scr" id="s-net"><div class="panel"><h2 id="nT"></h2><div id="nP"></div><div class="row"><button id="n2">もう一度さがす</button><button id="n1">やめる</button></div></div></div>
+<div class="scr" id="s-net"><div class="panel"><h2 id="nT"></h2><div id="nC"></div><div id="nP"></div><div id="nK"><button data-d="1">1</button><button data-d="2">2</button><button data-d="3">3</button><button data-d="4">4</button><button data-d="5">5</button><button data-d="x">けす</button><button data-d="6">6</button><button data-d="7">7</button><button data-d="8">8</button><button data-d="9">9</button><button data-d="0">0</button></div><div class="row"><button id="n3">へやをつくる</button><button id="n4">へやに入る</button><button id="n2">もう一度さがす</button><button id="n1">やめる</button></div></div></div>
 <div id="nw">あいての つうしんを まっています…</div><button id="nq" tabindex="-1">やめる</button>
 <button id="snd" tabindex="-1">音 オン</button>
 <button id="pz" tabindex="-1"><span class="off">ひとやすみ</span><span class="onl">メニュー</span></button>
@@ -1333,7 +1336,7 @@ function cpu(f,e,lv){
 // しくみ：お互いの「操作」だけを送り合い、2台で同じ計算をする。相手の操作が届くまで、そのコマは進めない。
 //  ・自分の操作は D コマあとに使う（その間に相手へ届く）。D は通信の遅れに合わせて決め、足りなければ試合中に増やす
 //  ・届かなかった分は、相手が「ここまで受け取った」と返すまで何度でも送り直す
-//  ・送り先は claude.ai の room（presence）。ログインしていて、このページに入れる人だけがつながる
+//  ・送り先は、claude.ai の中では room（presence）。公開ページでは P2P（04_peer.js、あいことば で2台を直接つなぐ）
 // 試合の計算（04_fight / 05_game の step）に、乱数・時計・画面の大きさを混ぜないこと。混ぜると2台の結果がずれる
 const NB=['l','r','d','U','A','B','C','E','F','G']; // 1コマ分の操作（小文字＝押している、大文字＝今押した）
 const Net={
@@ -1341,18 +1344,30 @@ const Net={
  nh:[{},{}],np:[{},{}],
  // --- つなぐ ---
  async load(){
-  if(this.room||this.loading)return;this.loading=true;
+  if(P2P.use||this.room||this.loading)return;this.loading=true;
   try{const r=window.claude&&claude.use?await claude.use('room'):null;
    if(r){this.room=r;r.onPeers(()=>{},e=>{this.dead=e.code||'error';if(this.on)this.fail('つながりませんでした','ページを開き直して、もう一度ためしてください')})}else this.dead='none'}
   catch(e){this.dead='error'}
   this.loading=false},
- open(){Game.title();this.on=true;this.s='link';this.t0=this.now();this.me='';this.panel('つないでいます…','');this.load()},
+ // 公開ページ：へやを作るか、あいことば で入るかを えらぶ
+ ui(h,p,v){this.s='p2p';this.panel(h,p,false,v)},
+ ERR:{none:['へやが ありません','あいことばを たしかめて、もう一度 入れてください'],time:['つながりませんでした','電波のよいところで、もう一度ためしてください'],ice:['つながりませんでした','2台を おなじ Wi-Fi につなぐと、つながりやすくなります'],net:['つながりませんでした','インターネットの つながりを たしかめて、もう一度ためしてください']},
+ cb(){const S=this,ok=()=>S.on&&S.s==='p2p';return{
+  code(c){if(ok()){$('#nC').textContent=c;S.ui('あいことば','もう1台で「2台で対戦」→「へやに入る」をおして、この4つの数字を入れてください','host')}},
+  open(){if(ok()){S.room=P2P;S.me=P2P.me;SE.play('ok');S.toWait()}},
+  fail(w){if(ok())S.fail(...(S.ERR[w]||S.ERR.net))}}},
+ host(){this.ui('へやを つくっています…','');P2P.host(this.cb())},
+ code(){this.typed='';this.ui('あいことばを入れてね','もう1台の画面に出ている 4つの数字です','code');this.dig('')},
+ dig(d){if(this.s!=='p2p'||this.typed.length>3)return;this.typed=d==='x'?this.typed.slice(0,-1):this.typed+d;$('#nC').textContent=this.typed.padEnd(4,'・');
+  if(this.typed.length===4){this.ui('つないでいます…','');P2P.join(this.typed,this.cb())}},
+ open(){Game.title();this.on=true;if(P2P.use){this.me='';window.RTCPeerConnection&&window.WebSocket?this.ui('2台で対戦','1台が「へやをつくる」、もう1台が「へやに入る」をおしてください','menu'):this.fail('2台で対戦は つかえません','このブラウザでは つながりません');return}
+  this.s='link';this.t0=this.now();this.me='';this.panel('つないでいます…','');this.load()},
  toWait(){this.live=false;this.s='wait';this.foe='';this.m=1;this.c='';this.k0=0;this.fk=-1;this.rt=[];this.fp=null;this.goneAt=this.offAt=0;this.g=0;this.own=[];this.inp=[];this.ack=0;
-  this.panel('あいてを さがしています…','もう1台でも、このページを開いて「2台で対戦」をおしてください');this.send(true)},
- quit(){if(!this.on)return;this.on=this.live=false;this.s='off';this.foe='';this.wait(false);document.documentElement.classList.remove('net');if(this.room)this.room.presence({kf:null}).catch(()=>{})},
- fail(h,p){const r=this.room&&!this.dead;this.quit();$('#s-result').classList.remove('on');Game.title();this.panel(h,p,!!r)},
+  P2P.use?this.panel('つながりました!',''):this.panel('あいてを さがしています…','もう1台でも、このページを開いて「2台で対戦」をおしてください');this.send(true)},
+ quit(){if(!this.on)return;this.on=this.live=false;this.s='off';this.foe='';this.wait(false);document.documentElement.classList.remove('net');if(this.room)this.room.presence({kf:null}).catch(()=>{});if(P2P.use){this.room=null;P2P.close()}},
+ fail(h,p){const r=P2P.use?!!window.RTCPeerConnection:this.room&&!this.dead;this.quit();$('#s-result').classList.remove('on');Game.title();this.panel(h,p,!!r)},
  // --- 画面 ---
- panel(h,p,retry){$('#nT').textContent=h;$('#nP').textContent=p;$('#nP').style.display=p?'':'none';$('#n2').style.display=retry?'':'none';$('#n1').textContent=this.on?'やめる':'タイトルへ';$('#s-net').classList.add('on');focusFirst()},
+ panel(h,p,retry,v){$('#s-net').dataset.v=v||'';$('#n2').textContent=P2P.use?'もう一度':'もう一度さがす';$('#nT').textContent=h;$('#nP').textContent=p;$('#nP').style.display=p?'':'none';$('#n2').style.display=retry?'':'none';$('#n1').textContent=this.on?'やめる':'タイトルへ';$('#s-net').classList.add('on');focusFirst()},
  wait(v){$('#nw').classList.toggle('on',!!v)},
  // --- 相手から届いたもの（信用しないで、形をたしかめてから使う） ---
  read(p){const q=p&&p.presence&&p.presence.kf;return q&&typeof q==='object'&&q.v===5?q:null},
@@ -1364,7 +1379,7 @@ const Net={
   this.room.presence({kf:o}).catch(()=>{})},
  // --- くり返し呼ばれる：相手の様子を見て、次へ進める ---
  poll(){
-  if(!this.on)return;const t=this.now();
+  if(!this.on||this.s==='p2p')return;const t=this.now();
   if(this.s==='link'){
    if(this.dead||t-this.t0>15000&&!this.room){this.fail('2台で対戦は つかえません','Claudeにログインしていて、このページに招待されている人だけが つかえます');return}
    if(!this.room)return;
@@ -1432,6 +1447,66 @@ const Net={
   const G=Game,s=JSON.stringify([G.phase,G.pt,G.time,G.round,G.stop,G.freeze,G.slow,G.proj.map(o=>[o.x,o.y,o.vx,o.vy,o.l,o.mv,o.n,o.hc]),
    G.P.map(f=>[f.id,f.x,f.y,f.vx,f.vy,f.dir,f.st,f.t,f.mv,f.hp,f.lag,f.gd,f.gt,f.stun,f.combo,f.comboT,f.dealt,f.lastHit,f.touch,f.inv,f.meter,f.wins,f.tk,f.exN,f.napCD,f.farCD,f.sake,f.sakeT,f.lost,f.lostG,f.hair,f.groove,f.buf])]);
   let h=7;for(let i=0;i<s.length;i++)h=Math.imul(h,31)+s.charCodeAt(i)|0;return h}
+};
+
+// ===== 2台をつなぐ（公開ページ用） =====
+// claude.ai の room が無いところでは、PeerJS の無料の仲介サーバーで2台を引き合わせて、WebRTC で直接つなぐ。
+//  ・へやを作った側が4けたの「あいことば」を出し、もう1台がそれを入れる。仲介サーバーを使うのは、つながるまでだけ
+//  ・PeerJS のライブラリは使わず、仲介サーバーとのやりとりだけを書いた（1ファイルのままにするため）
+//  ・中継（TURN）は無い。PeerJS の無料の中継は 2027-01 には無くなっていた。回線によっては直接つなげないので、そのときは同じ Wi-Fi を案内する
+//  ・Net（04_net.js）からは room と同じ形に見える（peers / presence / connected）。届かない・順番が変わる分は Net が送り直す
+const P2P={
+ use:!(window.claude&&claude.use),PRE:'kawafighter5-',ICE:[{urls:['stun:stun.l.google.com:19302','stun:stun.cloudflare.com:3478']}],
+ ws:null,pc:null,dc:null,
+ rnd:n=>Array.from(crypto.getRandomValues(new Uint8Array(n)),v=>(v%36).toString(36)).join(''),
+ // へやを作る／へやに入る。cb：code(あいことば) できた、open() つながった、fail(理由)
+ host(cb){this.start(cb,'host');this.newCode()},
+ join(code,cb){this.start(cb,'join');this.me='kawafighter-g-'+this.rnd(12);this.foe=this.PRE+code;this.signal();this.limit(20000)},
+ start(cb,role){this.close();this.cb=cb;this.role=role;this.tok=this.rnd(12);this.foe='';this.pre=null;this.seen=0;this.n=0;this.fn=-1;this.q=[];this.tries=0;this.cid='';this.ended=false},
+ newCode(){this.code=String(crypto.getRandomValues(new Uint32Array(1))[0]%10000).padStart(4,'0');this.me=this.PRE+this.code;this.signal();this.limit(15000)},
+ limit(ms){clearTimeout(this.lt);this.lt=setTimeout(()=>this.err('time'),ms)},
+ err(why){if(this.ended)return;const cb=this.cb;this.close();cb&&cb.fail(why)},
+ // --- 仲介サーバー ---
+ signal(){
+  let w;try{w=new WebSocket('wss://0.peerjs.com/peerjs?key=peerjs&id='+this.me+'&token='+this.tok+'&version=1.5.4')}catch(e){this.err('net');return}
+  this.ws=w;clearInterval(this.hb);this.hb=setInterval(()=>this.tell({type:'HEARTBEAT'}),5000);
+  w.onmessage=e=>{if(this.ws!==w)return;let m;try{m=JSON.parse(e.data)}catch(x){return}this.got(m).catch(()=>this.err('net'))};
+  w.onclose=()=>{if(this.ws!==w||this.dc&&this.dc.readyState==='open')return;
+   // あいことばを伝えに別のアプリへ行くと切れることがある。同じ あいことば でつなぎ直す
+   if(this.role==='host'&&!this.pc&&++this.tries<60)setTimeout(()=>{if(this.ws===w)this.signal()},Math.min(5000,500*this.tries));else this.err('net')}},
+ tell(o){if(this.ws&&this.ws.readyState===1)this.ws.send(JSON.stringify(o))},
+ async got(m){
+  const p=m.payload||{};
+  if(m.type==='OPEN'){this.tries=0;if(this.role==='host'){clearTimeout(this.lt);this.cb.code(this.code)}else if(!this.pc)await this.call()}
+  else if(m.type==='ID-TAKEN'){if(this.role==='host'){const w=this.ws;this.ws=null;w.close();this.newCode()}else this.err('net')}
+  else if(m.type==='ERROR')this.err('net');
+  else if(m.type==='OFFER'&&this.role==='host'&&!this.pc&&p.sdp&&typeof m.src==='string'){ // さいしょに来た1台だけを入れる
+   this.foe=m.src;this.cid=p.connectionId;this.limit(20000);const pc=this.peer();pc.ondatachannel=e=>this.chan(e.channel);
+   await pc.setRemoteDescription(p.sdp);await this.flush();await pc.setLocalDescription(await pc.createAnswer());this.to('ANSWER',{sdp:pc.localDescription})}
+  else if(m.src!==this.foe||!this.pc)return;
+  else if(m.type==='ANSWER'&&p.sdp&&this.role==='join'&&!this.pc.remoteDescription){await this.pc.setRemoteDescription(p.sdp);await this.flush()}
+  else if(m.type==='CANDIDATE'&&p.candidate){if(this.pc.remoteDescription)await this.add(p.candidate);else this.q.push(p.candidate)}
+  else if(m.type==='EXPIRE'&&this.role==='join'&&!this.pc.remoteDescription)this.err('none')},
+ to(type,p){this.tell({type,dst:this.foe,payload:{...p,type:'data',connectionId:this.cid}})},
+ add(c){return this.pc.addIceCandidate(c).catch(()=>{})},
+ async flush(){for(const c of this.q.splice(0))await this.add(c)},
+ // --- 2台のあいだ ---
+ peer(){const pc=this.pc=new RTCPeerConnection({iceServers:this.ICE});
+  pc.onicecandidate=e=>{if(e.candidate&&this.pc===pc)this.to('CANDIDATE',{candidate:e.candidate})};
+  pc.onconnectionstatechange=()=>{if(this.pc===pc&&pc.connectionState==='failed'&&!(this.dc&&this.dc.readyState==='open'))this.err('ice')};return pc},
+ async call(){this.cid='dc_'+this.rnd(10);const pc=this.peer();this.chan(pc.createDataChannel('kf',{ordered:false,maxRetransmits:0}));
+  await pc.setLocalDescription(await pc.createOffer());this.to('OFFER',{sdp:pc.localDescription,label:'kf',reliable:false,serialization:'json'})},
+ chan(c){this.dc=c;
+  c.onmessage=e=>{if(this.dc!==c||typeof e.data!=='string'||e.data.length>8000)return;let m;try{m=JSON.parse(e.data)}catch(x){return}
+   if(!m||!Number.isInteger(m.n)||m.n<=this.fn)return;this.fn=m.n;this.pre=m.p;this.seen=Date.now()}; // 追いこされた古い分は すてる
+  const up=()=>{if(this.dc!==c)return;clearTimeout(this.lt);this.seen=Date.now();this.cb.open();
+   setTimeout(()=>{if(this.dc===c&&this.ws){const w=this.ws;this.ws=null;clearInterval(this.hb);w.close()}},5000)}; // つながったら仲介は もう要らない
+  if(c.readyState==='open')up();else c.onopen=up},
+ close(){this.ended=true;clearTimeout(this.lt);clearInterval(this.hb);const w=this.ws,pc=this.pc;this.ws=this.pc=this.dc=null;if(w)w.close();if(pc)setTimeout(()=>pc.close(),2500)}, // 「やめた」が届くのを少し待つ
+ // --- Net から見た room ---
+ peers(){const t=Date.now(),L=[{peer:this.me,sameTab:true}];if(this.dc&&this.dc.readyState==='open'&&t-this.seen<12000)L.push({peer:this.foe,presence:this.pre,updatedAt:this.seen});return L},
+ connected:()=>navigator.onLine!==false,
+ async presence(p){const c=this.dc;if(!c||c.readyState!=='open')return;const s=()=>{if(c.readyState==='open')c.send(JSON.stringify({n:++this.n,p}))};s();if(!p.kf){s();s()}}
 };
 
 // ===== 戦う前のショートストーリー（ストーリーモード） =====
@@ -1813,7 +1888,7 @@ const KEY=[{KeyA:'l',KeyD:'r',KeyW:'u',KeyS:'d',KeyF:'a',KeyG:'b',KeyH:'c',KeyR:
 const held=[{},{}],press=[{},{}];
 function input(i){if(Net.live)return Net.input(i);const src=Game.two?[i]:[0,1],o={p:{}};for(const s of src){for(const k of 'lrud')if(held[s][k])o[k]=1;Object.assign(o.p,press[s]);press[s]={}}return o}
 const topScr=()=>['s-net','s-pause','s-result','s-title','s-select','s-stage','s-story','s-clear'].map(i=>document.getElementById(i)).find(e=>e.classList.contains('on'));
-const navs=()=>{const s=topScr();return s?[...s.querySelectorAll('button:not([disabled])')]:[]};
+const navs=()=>{const s=topScr();return s?[...s.querySelectorAll('button:not([disabled])')].filter(b=>b.getClientRects().length):[]};
 function focusFirst(){const n=navs();if(n.length)n[0].focus({preventScroll:true});else if(document.activeElement)document.activeElement.blur()}
 function pause(v){if(Game.mode!=='fight'||Game.phase==='over')return;
  if(Net.on){const s=$('#s-pause');s.classList.toggle('on',v===undefined?!s.classList.contains('on'):v);focusFirst();return} // 2台対戦は止められない。メニューだけ出す
@@ -1823,6 +1898,7 @@ addEventListener('keydown',e=>{
  if(e.metaKey||e.ctrlKey||e.altKey)return;SE.init();
  if(e.code==='KeyM'){if(!e.repeat){SE.toggle();sndLabel()}return}
  if(e.code==='Escape'){e.preventDefault();if(Game.mode==='fight')pause();else if(Game.mode==='scene')Scene.skip();else if(Game.mode!=='title')Game.title();return}
+ if(Net.on&&$('#s-net').dataset.v==='code'&&$('#s-net').classList.contains('on')){const d=/^(?:Digit|Numpad)(\d)$/.exec(e.code);if(d||e.code==='Backspace'){e.preventDefault();SE.play('sel');Net.dig(d?d[1]:'x');return}}
  const n=navs(),k=KEY[0][e.code]||KEY[1][e.code],ok=k==='a'||e.code==='Enter'||e.code==='Space';
  if(k||ok)e.preventDefault();
  if(Game.mode==='scene'){if(!e.repeat&&(ok||k==='b'||k==='c'))Scene.tap();return} // ショートストーリー：攻撃キーか Enter で次のセリフへ
@@ -1846,7 +1922,8 @@ if(gl){
  click('#b1',()=>Game.select(false));click('#b2',()=>Game.select(true));
  click('#b0',()=>Story.open());click('#y1',()=>Story.intro());
  $('#s-scene').addEventListener('pointerdown',e=>{if(e.target.id==='d2')return;SE.init();Scene.tap()});click('#d2',()=>Scene.skip());click('#y2',()=>Game.title());click('#c1',()=>Story.open());click('#c2',()=>Game.title());
- click('#b3',()=>Net.open());click('#n1',()=>Game.title());click('#n2',()=>Net.open());click('#nq',()=>Game.title());
+ click('#b3',()=>Net.open());click('#n1',()=>Game.title());click('#n2',()=>Net.open());click('#nq',()=>Game.title());click('#n3',()=>Net.host());click('#n4',()=>Net.code());
+ document.querySelectorAll('#nK button').forEach(b=>b.addEventListener('click',()=>{SE.init();SE.play('sel');Net.dig(b.dataset.d)}));
  click('#lv',()=>{Game.cpuLv=(Game.cpuLv+1)%3;$('#lvN').textContent=LV[Game.cpuLv].n});
  document.querySelectorAll('.card').forEach((c,i)=>{c.addEventListener('click',()=>{SE.init();Game.pick(i)});c.addEventListener('mouseenter',()=>c.focus({preventScroll:true}))});
  STAGES.forEach((S,i)=>{const b=document.createElement('button');b.className='st';b.innerHTML='<img alt=""><span>'+S.n+'</span>';$('#gS').append(b)});
@@ -1856,7 +1933,6 @@ if(gl){
  click('#p1',()=>pause(false));click('#p2',()=>Game.select(Game.two));click('#p3',()=>Game.title());
  click('#r1',()=>{hideResult();if(Net.on)Net.again();else if(Story.on)Story.next();else Game.start()});click('#r2',()=>{if(Net.on)Net.reselect();else Game.select(Game.two)});click('#r3',()=>Game.title());
  $('#snd').addEventListener('click',()=>{SE.init();SE.toggle();sndLabel();focusFirst()});
- if(!(window.claude&&claude.use))$('#b3').style.display='none'; // 2台対戦は claude.ai の room を使う。GitHub Pages などでは出さない
  Game.title();Net.load();setInterval(()=>{if(!Game.manual)Net.poll()},100);
  let last=0,acc=0;const F=1000/60;
  // 時間の分だけ進める。2台対戦では、相手の操作が届いていないコマで待つ
